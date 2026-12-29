@@ -71,7 +71,7 @@
 
 | 領域 | 方針・実装ルール |
 |---|---|
-| **PDF 非破壊原則** | `PDFDocument.write` 等による PDF ファイルへの書き戻しは一切行わない。すべてのメタデータ・しおり・設定は `Application Support/PdfShelf/library.json` に保存する。 |
+| **PDF 非破壊原則** | `PDFDocument.write` 等による PDF ファイルへの書き戻しは一切行わない。例外は `#if DEBUG` 内での UI テスト用デモ PDF フィクスチャの新規生成のみ。Release ビルドには PDF 編集・生成コードを含めず、どのビルドにもユーザーが取り込んだ PDF への書き戻しコードを含めない。すべてのメタデータ・しおり・設定は `Application Support/PdfShelf/library.json` に保存する。 |
 | **メモリ安全（閲覧）** | `Data(contentsOf:)` および `PDFDocument(data:)` は使用禁止。必ず `PDFDocument(url:)` を使い、PDFKit のオンデマンド読み込みに任せる。 |
 | **非ブロッキング取り込み** | `UIDocumentPickerViewController(..., asCopy: false)` でセキュリティスコープ URL を取得し、最大2件の専用 OperationQueue で `NSFileCoordinator` ＋チャンク（1MB 単位）ストリーミングコピーを実行。進捗を本棚上部のバナーに表示し、取り込み中も本棚操作・他の本の閲覧を止めない。一時ファイルへ書き出し完了後に原子的に配置し、iCloud バックアップ対象外（`isExcludedFromBackup = true`）に設定する。 |
 | **表紙サムネイルキャッシュ** | 取り込み完了時にバックグラウンドで 1 ページ目のみ適度な解像度（長辺 480px 程度）の JPEG に書き出して `Thumbnails/<UUID>.jpg` にキャッシュ。本棚画面ではサムネイル画像のみ読み込み、PDF 本体は開かない。 |
@@ -98,6 +98,9 @@ Apple HIG に準拠し、設定画面から ON / OFF できる。
 
 ```text
 ios/
+├── screenshots.py                   # シミュレーターの起動・撮影・PNG 回収
+├── UITests/
+│   └── PdfShelfUITests.swift        # 画面操作と撮影
 ├── project.yml                      # XcodeGen プロジェクト定義
 ├── Packages/
 │   └── PdfShelfCore/                # 純粋 Swift（SwiftPM + XCTest）
@@ -114,6 +117,7 @@ ios/
 └── App/                             # SwiftUI + PDFKit アプリ本体
     ├── PdfShelfApp.swift
     ├── Services/
+    │   ├── UITestDemo.swift         # Debug 専用のデモ PDF 生成
     │   ├── AppState.swift
     │   ├── HapticManager.swift
     │   ├── PDFStorageManager.swift
@@ -146,6 +150,8 @@ ios/
   4. AltStore / SideStore 互換の `source.json` を生成
   5. `main` ブランチ実行時に GitHub Releases の `ios-latest` タグへ `PdfShelf.ipa`、`source.json`、`app-icon.png` を自動公開
 - 詳細な実機導入・7 日自動更新手順は [ios-setup-guide.md](./ios-setup-guide.md) を参照。
+
+ビルドと並行して、`screenshots` ジョブが利用可能な最新の iOS ランタイムで iPhone と iPad（利用可能な場合）を起動する。`PdfShelfUITests` は `--ui-test-demo` で起動ごとに一時領域にサンプル3冊を生成し、本棚・閲覧・目次・本文検索・しおり・設定と、`--ui-test-dark` を加えた本棚・閲覧の計8画面を撮影する。PNG は `PdfShelf-Screenshots` アーティファクトの `iphone/`・`ipad/` に保存する。配信は従来どおり `build` の成功だけに依存する。
 
 ### 6.1 ビルド設定と成果物
 

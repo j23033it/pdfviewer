@@ -3,7 +3,15 @@ import UIKit
 import PdfShelfCore
 
 enum PDFStorageManager {
-    static let root = URL.applicationSupportDirectory.appending(path: "PdfShelf")
+    #if DEBUG
+    static let demoRoot: URL? = ProcessInfo.processInfo.arguments.contains("--ui-test-demo")
+        ? FileManager.default.temporaryDirectory.appendingPathComponent("PdfShelfUITestDemo", isDirectory: true)
+        : nil
+    static let root = demoRoot ?? productionRoot
+    #else
+    static let root = productionRoot
+    #endif
+    private static let productionRoot = URL.applicationSupportDirectory.appending(path: "PdfShelf")
     static func pdf(_ id: UUID) -> URL { root.appending(path: "Books/\(id).pdf") }
     static func cover(_ id: UUID) -> URL { root.appending(path: "Thumbnails/\(id).jpg") }
 

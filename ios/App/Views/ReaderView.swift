@@ -115,23 +115,23 @@ import PdfShelfCore
 
     private var header: some View {
         HStack(spacing: 0) {
-            Button("戻る", systemImage: "chevron.left") { dismiss() }
+            Button("戻る", systemImage: "chevron.left") { dismiss() }.accessibilityIdentifier("reader.backButton")
             Text(book.title).font(.headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             Button("しおり", systemImage: mark == nil ? "bookmark" : "bookmark.fill") {
                 if let mark { book.remove(mark.id); state.feedback(.light) }
                 else { book.put(BookmarkRecord(pageIndex: book.pageIndex)); state.feedback(.success) }
                 state.update(book)
-            }
-            Button("目次", systemImage: "list.bullet") { panel = .outline }
-            Button("本文検索", systemImage: "magnifyingglass") { panel = .search }
-            Button("しおり一覧", systemImage: "book.closed") { panel = .marks }
+            }.accessibilityIdentifier("reader.bookmarkToggleButton")
+            Button("目次", systemImage: "list.bullet") { panel = .outline }.accessibilityIdentifier("reader.outlineButton")
+            Button("本文検索", systemImage: "magnifyingglass") { panel = .search }.accessibilityIdentifier("reader.searchButton")
+            Button("しおり一覧", systemImage: "book.closed") { panel = .marks }.accessibilityIdentifier("reader.bookmarksButton")
             Menu("表示設定", systemImage: "textformat.size") {
                 Picker("開き方向", selection: $book.direction) {
                     ForEach(ReadingDirection.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 Toggle("iPad横向きで見開き", isOn: Binding(get: { book.spread == .twoUp },
                     set: { book.spread = $0 ? .twoUp : .single }))
-            }
+            }.accessibilityIdentifier("reader.displayMenuButton")
         }.labelStyle(.iconOnly).buttonStyle(ReaderButtonStyle()).padding(.horizontal, 4).background(.regularMaterial)
     }
 

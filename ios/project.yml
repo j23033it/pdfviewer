@@ -43,11 +43,27 @@ targets:
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
 
+  PdfShelfUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [UITests]
+    dependencies:
+      - target: PdfShelf
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.0030514.pdfviewer.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+
 schemes:
   PdfShelf:
     build:
       targets:
         PdfShelf: all
+    test:
+      targets: [PdfShelfUITests]
     run:
       config: Debug
     archive:

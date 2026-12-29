@@ -57,7 +57,7 @@ struct BookshelfView: View {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 18)], spacing: 24) {
                             ForEach(books) { book in
-                                Button { reading = book } label: { BookCoverCard(book: book) }
+                                Button { reading = book } label: { BookCoverCard(book: book) }.accessibilityIdentifier("bookshelf.book.\(book.title)")
                                     .buttonStyle(.plain).contextMenu { actions(book) }
                             }
                         }.padding().padding(.bottom, 80)
@@ -68,7 +68,7 @@ struct BookshelfView: View {
                 Button { state.feedback(.light); picker = true } label: {
                     Image(systemName: "plus").font(.title2.bold()).frame(width: 58, height: 58)
                         .background(Color.accentColor, in: Circle()).foregroundStyle(.white).shadow(radius: 4)
-                }.disabled(state.loadFailed).accessibilityLabel("PDFを追加").padding()
+                }.disabled(state.loadFailed).accessibilityLabel("PDFを追加").accessibilityIdentifier("bookshelf.addButton").padding()
             }
             .navigationTitle("PDF本棚").searchable(text: $query, prompt: "タイトルで検索")
             .toolbar {
@@ -79,7 +79,7 @@ struct BookshelfView: View {
                                 ForEach(BookshelfSortOrder.allCases, id: \.self) { Text($0.rawValue) }
                             }
                         }
-                        Button("設定", systemImage: "gearshape") { settings = true }
+                        Button("設定", systemImage: "gearshape") { settings = true }.accessibilityIdentifier("bookshelf.settingsButton")
                     }
                 }
             }

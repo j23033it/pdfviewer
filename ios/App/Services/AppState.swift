@@ -29,7 +29,19 @@ final class AppState {
         jobs.removeAll { $0.id == job.id }
     }
 
-    init() { reload() }
+    init() {
+        #if DEBUG
+        if PDFStorageManager.demoRoot != nil {
+            do { try UITestDemo.prepare(store: store) }
+            catch {
+                loadFailed = true
+                self.error = "デモ用の本を作成できませんでした。"
+                return
+            }
+        }
+        #endif
+        reload()
+    }
 
     func reload() {
         do {

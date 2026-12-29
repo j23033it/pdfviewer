@@ -4,7 +4,13 @@ import SwiftUI
 struct PdfShelfApp: App {
     @State private var state = AppState()
     var body: some Scene {
-        WindowGroup { BookshelfView().environment(state) }
+        WindowGroup {
+            BookshelfView().environment(state)
+                #if DEBUG
+                .preferredColorScheme(PDFStorageManager.demoRoot != nil &&
+                    ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)
+                #endif
+        }
     }
 }
 

@@ -50,6 +50,7 @@ struct SearchSheetView: View {
             VStack {
                 HStack {
                     TextField("本文を検索", text: $search.query).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("search.queryField")
                         .onChange(of: search.query) { search.stopped = false }
                     if search.running { Button("中断") { search.stopped = true } }
                 }
@@ -67,7 +68,7 @@ struct SearchSheetView: View {
                             Text("\(hit.pageIndex + 1)ページ").font(.caption).foregroundStyle(.secondary)
                             Text(hit.before) + Text(hit.match).bold().foregroundColor(.accentColor) + Text(hit.after)
                         }
-                    }.buttonStyle(.plain)
+                    }.buttonStyle(.plain).accessibilityIdentifier("search.hit")
                 }.listStyle(.plain)
             }.padding(.horizontal).navigationTitle("本文検索")
                 .toolbar { Button("閉じる") { dismiss() } }
