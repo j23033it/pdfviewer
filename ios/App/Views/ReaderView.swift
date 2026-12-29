@@ -93,7 +93,7 @@ import PdfShelfCore
         .sheet(item: $panel) { item in
             Group {
                 switch item {
-                case .outline: OutlineSheetView(loading: loadingOutline, nodes: outline) { go($0) }
+                case .outline: OutlineSheetView(loading: loadingOutline, nodes: outline, currentPage: book.pageIndex) { go($0) }
                 case .search: SearchSheetView(go: { go($0.pageIndex, range: $0.range) }, search: search)
                 case .marks: BookmarksSheetView(book: $book) { go($0) }
                 }
@@ -138,8 +138,7 @@ import PdfShelfCore
     private var indicator: some View {
         VStack {
             Text("\(preview + 1) / \(book.pageCount)").font(.title.monospacedDigit())
-            if let chapter = outline.compactMap({ $0.chapter(at: preview) })
-                .max(by: { ($0.pageIndex ?? -1) < ($1.pageIndex ?? -1) }) {
+            if let chapter = OutlineNode.chapter(in: outline, at: preview) {
                 Text(chapter.title).lineLimit(2)
             }
         }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).padding()
@@ -148,9 +147,9 @@ import PdfShelfCore
     private var seek: some View {
         let count = book.pageCount
         let value = Binding<Double>(get: {
-            PageNavigationMath.slider(dragging ? preview : book.pageIndex, count: count, rtl: rtl)
+            PageNavigationMath.slider(dragging ? preview : book.pageIndex, count: count)
         }, set: { newValue in
-            let page = PageNavigationMath.page(newValue, count: count, rtl: rtl)
+            let page = PageNavigationMath.page(newValue, count: count)
             guard page != preview else { return }
             preview = page
             if !dragging || Date().timeIntervalSince(lastSeek) >= 0.12 {
@@ -167,7 +166,9 @@ import PdfShelfCore
                     if editing { preview = book.pageIndex }
                     dragging = editing
                     if !editing { go(preview) }
-                }.disabled(count < 2)
+                }.environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
+                .id(book.direction)
+                .disabled(count < 2)
                 Text("\(rtl ? 1 : count)")
             }
         }.font(.caption.monospacedDigit()).padding().background(.regularMaterial)

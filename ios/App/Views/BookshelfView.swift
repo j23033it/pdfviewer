@@ -60,7 +60,7 @@ struct BookshelfView: View {
                                 Button { reading = book } label: { BookCoverCard(book: book) }.accessibilityIdentifier("bookshelf.book.\(book.title)")
                                     .buttonStyle(.plain).contextMenu { actions(book) }
                             }
-                        }.padding().padding(.bottom, 80)
+                        }.padding().padding(.bottom, 120)
                     }
                 }
             }

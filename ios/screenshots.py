@@ -1,4 +1,5 @@
 """Run the screenshot suite on available iOS simulators and collect PNG attachments."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -70,6 +71,9 @@ def collect(exported, output):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--family", choices=PREFERRED)
+    args = parser.parse_args()
     devices = json.loads(subprocess.check_output(
         ["xcrun", "simctl", "list", "devices", "available", "--json"]))["devices"]
     temp = Path(os.environ["RUNNER_TEMP"])
@@ -77,13 +81,13 @@ def main():
         ["xcrun", "--sdk", "iphonesimulator", "--show-sdk-version"], text=True)
     sdk_version = tuple(map(int, sdk.strip().split(".")))
     status = 0
-    for family in ("iPhone", "iPad"):
+    for family in ([args.family] if args.family else PREFERRED):
         udid = device(devices, family, sdk_version)
         if not udid:
-            if family == "iPad":
+            if family == "iPad" and not args.family:
                 print("No iPad available, keeping iPhone screenshots.")
                 continue
-            print("No iPhone simulator available")
+            print(f"No {family} simulator available")
             status = status or 1
             continue
         bundle = temp / f"{family}Screenshots.xcresult"

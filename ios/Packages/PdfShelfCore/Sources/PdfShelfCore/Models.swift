@@ -77,13 +77,23 @@ public struct OutlineNode: Identifiable, Sendable {
     }
 
     public func chapter(at index: Int) -> OutlineNode? {
-        var best = pageIndex.map { $0 <= index } == true ? self : nil
-        for child in children ?? [] {
-            if let match = child.chapter(at: index), (match.pageIndex ?? -1) >= (best?.pageIndex ?? -1) {
-                best = match
-            }
-        }
+        var best: OutlineNode?
+        updateChapter(at: index, best: &best)
         return best
+    }
+
+    public static func chapter(in nodes: [OutlineNode], at index: Int) -> OutlineNode? {
+        var best: OutlineNode?
+        for node in nodes { node.updateChapter(at: index, best: &best) }
+        return best
+    }
+
+    private func updateChapter(at index: Int, best: inout OutlineNode?) {
+        // 同じ開始ページでは、親より後に訪れる子や後続の項目を優先する。
+        if let pageIndex, pageIndex <= index, pageIndex >= (best?.pageIndex ?? -1) {
+            best = self
+        }
+        for child in children ?? [] { child.updateChapter(at: index, best: &best) }
     }
 }
 

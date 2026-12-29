@@ -63,6 +63,10 @@ jobs:
           if-no-files-found: error
 
   screenshots:
+    strategy:
+      fail-fast: false
+      matrix:
+        family: [iPhone, iPad]
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -72,18 +76,18 @@ jobs:
       - run: |
           brew install xcodegen
           xcodegen generate --spec ios/project.yml
-      - name: Capture iPhone and iPad screenshots
-        run: python3 ios/screenshots.py
+      - name: Capture ${{ matrix.family }} screenshots
+        run: python3 ios/screenshots.py --family ${{ matrix.family }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: PdfShelf-Screenshots
+          name: PdfShelf-Screenshots-${{ matrix.family }}
           path: screenshots/
           if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: PdfShelf-UITest-Results
+          name: PdfShelf-UITest-Results-${{ matrix.family }}
           path: ${{ runner.temp }}/*Screenshots.xcresult/
           if-no-files-found: warn
 

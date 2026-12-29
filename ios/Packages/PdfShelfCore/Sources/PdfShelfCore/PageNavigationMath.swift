@@ -4,16 +4,14 @@ public enum PageNavigationMath {
         min(max(1, count), max(1, number)) - 1
     }
 
-    public static func slider(_ index: Int, count: Int, rtl: Bool) -> Double {
+    public static func slider(_ index: Int, count: Int) -> Double {
         let last = Double(max(1, count) - 1)
-        let value = min(last, max(0, Double(index)))
-        return rtl ? last - value : value
+        return min(last, max(0, Double(index)))
     }
 
-    public static func page(_ slider: Double, count: Int, rtl: Bool) -> Int {
+    public static func page(_ slider: Double, count: Int) -> Int {
         let last = Double(max(1, count) - 1)
-        let value = min(last, max(0, slider.rounded()))
-        return Int(rtl ? last - value : value)
+        return Int(min(last, max(0, slider.rounded())))
     }
 
     public static func twoUp(_ mode: PageSpreadMode, pad: Bool, width: Double, height: Double) -> Bool {

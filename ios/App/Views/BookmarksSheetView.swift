@@ -12,11 +12,18 @@ struct BookmarksSheetView: View {
     var body: some View {
         NavigationStack {
             List {
-                Button("現在のページ（\(book.pageIndex + 1)）に追加", systemImage: "bookmark") {
-                    book.put(BookmarkRecord(pageIndex: book.pageIndex))
-                    state.update(book)
-                    state.feedback(.success)
-                }.disabled(book.bookmarks.contains { $0.pageIndex == book.pageIndex })
+                if let item = book.bookmarks.first(where: { $0.pageIndex == book.pageIndex }) {
+                    Button("現在のページ（\(book.pageIndex + 1)）は登録済み（メモを編集）", systemImage: "bookmark.fill") {
+                        draft = item
+                        editing = true
+                    }
+                } else {
+                    Button("現在のページ（\(book.pageIndex + 1)）に追加", systemImage: "bookmark") {
+                        book.put(BookmarkRecord(pageIndex: book.pageIndex))
+                        state.update(book)
+                        state.feedback(.success)
+                    }
+                }
                 ForEach(book.bookmarks) { item in
                     HStack {
                         Button { go(item.pageIndex) } label: {

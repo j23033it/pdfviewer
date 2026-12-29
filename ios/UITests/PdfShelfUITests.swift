@@ -65,7 +65,9 @@ final class PdfShelfUITests: XCTestCase {
 
         openBook(dark: false)
         tap("reader.outlineButton")
-        wait(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "住まいと風土")).firstMatch)
+        for title in ["住まいと風土", "光と影の設計"] {
+            wait(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch)
+        }
         capture("03_outline_light")
         tap("閉じる")
 
