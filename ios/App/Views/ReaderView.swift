@@ -1,0 +1,181 @@
+import SwiftUI
+import PDFKit
+import PdfShelfCore
+
+@MainActor struct ReaderView: View {
+    enum Panel: Int, Identifiable {
+        case outline, search, marks
+        var id: Int { rawValue }
+    }
+    @Environment(AppState.self) private var state
+    @Environment(\.dismiss) private var dismiss
+    @State var book: BookRecord
+    @State private var panel: Panel?
+    @State private var outline = [OutlineNode]()
+    @State private var loadingOutline = true
+    @State private var search = ReaderSearch()
+    @State private var document: PDFDocument?
+    @State private var openingError: String?
+    @State private var pages: [Int] = []
+    @State private var jump: PageJump?
+    @State private var visible = true
+    @State private var dragging = false
+    @State private var preview: Int
+    @State private var lastSeek = Date.distantPast
+    private var rtl: Bool { book.direction == .rightToLeft }
+    private var mark: BookmarkRecord? {
+        book.bookmarks.first { $0.pageIndex == book.pageIndex }
+            ?? book.bookmarks.first { pages.contains($0.pageIndex) }
+    }
+
+    init(book: BookRecord) {
+        _book = State(initialValue: book)
+        _preview = State(initialValue: book.pageIndex)
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let spread = PageNavigationMath.twoUp(book.spread, pad: UIDevice.current.userInterfaceIdiom == .pad,
+                                                 width: geo.size.width, height: geo.size.height)
+            Group {
+                if let document {
+                    PDFKitReaderView(document: document, book: book, spread: spread, jump: jump) { index, visiblePages in
+                        guard !dragging else { return }
+                        pages = visiblePages
+                        if index != book.pageIndex {
+                            book.pageIndex = index
+                            state.feedback(.selection)
+                        }
+                    } tapped: {
+                        withAnimation(.easeInOut(duration: 0.2)) { visible.toggle() }
+                    }
+                } else if let openingError {
+                    ContentUnavailableView(openingError, systemImage: "doc.badge.ellipsis")
+                } else {
+                    ProgressView("PDFを読み込み中…")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
+            .overlay(alignment: .top) { if visible { header.transition(.move(edge: .top)) } }
+            .overlay(alignment: .bottom) { if visible && document != nil { seek.transition(.move(edge: .bottom)) } }
+            .overlay { if dragging { indicator.allowsHitTesting(false) } }
+        }
+        .ignoresSafeArea(.keyboard)
+        .statusBarHidden(!visible)
+        .task(id: search.stopped ? nil : search.query) {
+            await search.run(PDFStorageManager.pdf(book.id), state: state)
+        }
+        .onChange(of: book.pageIndex) {
+            if !dragging { preview = book.pageIndex }
+            book.lastRead = Date()
+            state.update(book)
+        }
+        .onChange(of: book.direction) { saveDisplay() }
+        .onChange(of: book.spread) { saveDisplay() }
+        .onDisappear { state.update(book) }
+        .task {
+            let url = PDFStorageManager.pdf(book.id)
+            let opened = await Task.detached(priority: .userInitiated) { PDFDocument(url: url) }.value
+            guard !Task.isCancelled else { return }
+            guard let opened, !opened.isLocked, opened.pageCount > 0, opened.pageCount == book.pageCount else {
+                openingError = opened?.pageCount == 0 ? "ページがないPDFです" : "PDFを開けませんでした"
+                state.feedback(.error)
+                return
+            }
+            document = opened
+            book.lastRead = Date()
+            state.update(book)
+            let worker = Task.detached(priority: .utility) { PDFOutlineExtractor.read(url) }
+            outline = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            loadingOutline = false
+        }
+        .sheet(item: $panel) { item in
+            Group {
+                switch item {
+                case .outline: OutlineSheetView(loading: loadingOutline, nodes: outline) { go($0) }
+                case .search: SearchSheetView(go: { go($0.pageIndex, range: $0.range) }, search: search)
+                case .marks: BookmarksSheetView(book: $book) { go($0) }
+                }
+            }.errors(state)
+        }.errors(state, active: panel == nil)
+    }
+
+    private func saveDisplay() {
+        state.update(book)
+        state.feedback(.selection)
+    }
+
+    private func go(_ index: Int, range: NSRange? = nil) {
+        guard (0..<book.pageCount).contains(index) else { return }
+        panel = nil
+        jump = PageJump(page: index, range: range)
+        state.feedback(.light)
+    }
+
+    private var header: some View {
+        HStack(spacing: 0) {
+            Button("戻る", systemImage: "chevron.left") { dismiss() }
+            Text(book.title).font(.headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Button("しおり", systemImage: mark == nil ? "bookmark" : "bookmark.fill") {
+                if let mark { book.remove(mark.id); state.feedback(.light) }
+                else { book.put(BookmarkRecord(pageIndex: book.pageIndex)); state.feedback(.success) }
+                state.update(book)
+            }
+            Button("目次", systemImage: "list.bullet") { panel = .outline }
+            Button("本文検索", systemImage: "magnifyingglass") { panel = .search }
+            Button("しおり一覧", systemImage: "book.closed") { panel = .marks }
+            Menu("表示設定", systemImage: "textformat.size") {
+                Picker("開き方向", selection: $book.direction) {
+                    ForEach(ReadingDirection.allCases, id: \.self) { Text($0.rawValue) }
+                }
+                Toggle("iPad横向きで見開き", isOn: Binding(get: { book.spread == .twoUp },
+                    set: { book.spread = $0 ? .twoUp : .single }))
+            }
+        }.labelStyle(.iconOnly).buttonStyle(ReaderButtonStyle()).padding(.horizontal, 4).background(.regularMaterial)
+    }
+
+    private var indicator: some View {
+        VStack {
+            Text("\(preview + 1) / \(book.pageCount)").font(.title.monospacedDigit())
+            if let chapter = outline.compactMap({ $0.chapter(at: preview) })
+                .max(by: { ($0.pageIndex ?? -1) < ($1.pageIndex ?? -1) }) {
+                Text(chapter.title).lineLimit(2)
+            }
+        }.padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)).padding()
+    }
+
+    private var seek: some View {
+        let count = book.pageCount
+        let value = Binding<Double>(get: {
+            PageNavigationMath.slider(dragging ? preview : book.pageIndex, count: count, rtl: rtl)
+        }, set: { newValue in
+            let page = PageNavigationMath.page(newValue, count: count, rtl: rtl)
+            guard page != preview else { return }
+            preview = page
+            if !dragging || Date().timeIntervalSince(lastSeek) >= 0.12 {
+                lastSeek = Date()
+                jump = PageJump(page: preview)
+                state.feedback(.selection)
+            }
+        })
+        return VStack(spacing: 2) {
+            Text("\(book.pageIndex + 1) / \(count)")
+            HStack {
+                Text("\(rtl ? count : 1)")
+                Slider(value: value, in: 0...Double(max(1, count - 1))) { editing in
+                    if editing { preview = book.pageIndex }
+                    dragging = editing
+                    if !editing { go(preview) }
+                }.disabled(count < 2)
+                Text("\(rtl ? 1 : count)")
+            }
+        }.font(.caption.monospacedDigit()).padding().background(.regularMaterial)
+    }
+}
+
+private struct ReaderButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.frame(width: 42, height: 44).opacity(configuration.isPressed ? 0.45 : 1)
+    }
+}

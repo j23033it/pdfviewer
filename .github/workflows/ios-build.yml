@@ -1,0 +1,85 @@
+name: PDF本棚 iOS
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.event_name == 'pull_request' && github.ref || 'distribution' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 35
+    steps:
+      - run: xcodebuild -version
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: swift test --package-path ios/Packages/PdfShelfCore
+      - run: |
+          brew install xcodegen
+          xcodegen generate --spec ios/project.yml
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project ios/PdfShelf.xcodeproj -scheme PdfShelf \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            MARKETING_VERSION="1.0.$GITHUB_RUN_NUMBER" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA and SideStore source
+        run: |
+          mkdir Payload dist
+          ditto "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphoneos/PdfShelf.app" Payload/PdfShelf.app
+          ditto -c -k --keepParent Payload dist/PdfShelf.ipa
+          cp ios/App/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png dist/app-icon.png
+          python3 - <<'PY'
+          import datetime, json, os, pathlib
+          out = pathlib.Path("dist")
+          base = "https://github.com/j23033it/pdfviewer/releases/download/ios-latest/"
+          icon = base + "app-icon.png"
+          bundle = "xyz.0030514.pdfviewer"
+          build = os.environ["GITHUB_RUN_NUMBER"]
+          version = dict(version="1.0." + build, buildVersion=build,
+                         date=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                         downloadURL=base+"PdfShelf.ipa", size=(out/"PdfShelf.ipa").stat().st_size,
+                         minOSVersion="17.0")
+          app = dict(name="PDF本棚", bundleIdentifier=bundle, developerName="j23033it",
+                     localizedDescription="PDFを本棚に整理し、しおりや本文検索を使って読めます。",
+                     iconURL=icon, versions=[version], appPermissions=dict(entitlements=[], privacy={}),
+                     versionDate=version["date"], **version)
+          source = dict(name="PDF本棚", identifier=bundle+".source", iconURL=icon, apps=[app], news=[])
+          (out/"source.json").write_text(json.dumps(source, ensure_ascii=False, indent=2), encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: PdfShelf
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: PdfShelf
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view ios-latest >/dev/null 2>&1; then
+            gh release upload ios-latest dist/PdfShelf.ipa dist/app-icon.png dist/source.json --clobber
+          else
+            gh release create ios-latest dist/* --target "$GITHUB_SHA" --title "PDF本棚 iOS" --notes "SideStore 用の署名なし IPA とカスタムソース"
+          fi

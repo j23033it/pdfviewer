@@ -1,0 +1,24 @@
+# macOS / Xcode generated files
+.DS_Store
+*.xcodeproj/
+/ios/App/Resources/Info.plist
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# SwiftPM
+.build/
+.swiftpm/
+
+# Local secrets / signing (never commit)
+*.p12
+*.mobileprovision
+*.cer
+*.pem
+*.mobiledevicepairing
+.env
+.env.*
