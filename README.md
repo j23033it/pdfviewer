@@ -13,6 +13,6 @@
 - **触覚フィードバック**：Apple HIG に沿った Haptics（設定で ON/OFF 可）
 
 ## ビルドと導入
-- Windows 環境での開発を前提に、GitHub Actions（`macos-latest`）で署名なし `.ipa` と SideStore 用 `source.json` を自動配信します。
+- Windows 環境での開発を前提に、GitHub Actions（`macos-latest`）で署名なし `.ipa` と AltStore 用 `source.json` を自動配信します。
 - 設計詳細：[docs/design.md](docs/design.md)
-- iPhone / iPad への導入・7 日自動更新手順：[docs/ios-setup-guide.md](docs/ios-setup-guide.md)
+- iPhone / iPad への導入・7 日更新手順（Windows + AltStore）：[docs/ios-setup-guide.md](docs/ios-setup-guide.md)

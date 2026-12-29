@@ -1,92 +1,88 @@
-# PDF本棚 iOS 導入・7 日自動更新セットアップ手順（Windows + SideStore）
+# PDF本棚 iOS 導入・7 日更新セットアップ手順（Windows + AltStore Classic）
 
-Mac や有料の Apple Developer Program（年 99 ドル）を使わずに、iPhone / iPad へ「PDF本棚」のネイティブアプリを導入し、7 日ごとの再署名を自動化するための手順です。
+Mac や有料の Apple Developer Program（年 99 ドル）を使わずに、Windows PC の **AltServer** と iPhone / iPad の **AltStore Classic** を使って「PDF本棚」を導入・更新するための手順です。
+
+> **WireGuard やペアリングファイルは不要です。** 自宅の Windows PC で AltServer を常駐させておけば、同じ Wi-Fi に繋がっているときに自動で 7 日間の署名が更新されます。
 
 ---
 
 ## 0. 配布 URL（固定）
 
-- **SideStore カスタムソース URL**（常に最新ビルドが配信されます）：
+- **AltStore カスタムソース URL**（常に最新ビルドが配信されます）：
   ```text
   https://github.com/j23033it/pdfviewer/releases/download/ios-latest/source.json
   ```
-- **SideStore 公式 WireGuard 設定ファイル（`SideStore.conf`）**：
+- **直接インストール用 IPA URL**（緊急時・手動テスト用）：
   ```text
-  https://raw.githubusercontent.com/SideStore/SideStore/develop/SideStore.conf
+  https://github.com/j23033it/pdfviewer/releases/download/ios-latest/PdfShelf.ipa
   ```
 
 ---
 
 ## 1. Windows PC 側の準備（初回のみ）
 
-必要なツールは 2 つだけです（2 回目以降の更新・7 日ごとの再署名は PC 不要になります）。
+必要なツールは 2 つです。**Microsoft Store 版ではなく、Apple 公式のデスクトップ版** を入れてください。
 
-1. **デスクトップ版 iTunes ＋ Apple Devices（Apple デバイス）**（USB 接続用の Apple Mobile Device ドライバおよび `usbmuxd` 通信に必要）
-2. **iloader**（`nab138/iloader` — SideStore のインストールとペアリングファイルの導入を 1 本で行える SideStore 公式推奨ツール）
+1. **デスクトップ版 iTunes（Windows 64-bit）**
+   - Apple 公式からダウンロードしてインストールする（Microsoft Store 版が入っている場合は先にアンインストール）。
+   - ※最近の AltServer では通常 iCloud 不要ですが、インストール時に求められた場合のみデスクトップ版 iCloud（非 Microsoft Store 版）を導入します。
+2. **AltServer for Windows**
+   - AltStore 公式サイト（`https://altstore.io/`）から Windows 版 **AltServer** をダウンロード・インストールして起動する（タスクバーの通知領域にひし形アイコンが常駐します）。
+   - Windows 起動時に自動起動するよう設定しておくと、7 日更新が手間いらずになります。
 
 ---
 
-## 2. iPhone / iPad 側の初回セットアップ（USB 接続・初回のみ）
+## 2. iPhone / iPad への AltStore インストール（初回のみ USB 接続）
 
-> **補足**：`LocalDevVPN` と `StosVPN` は 2026 年 12 月に App Store から削除されたため、公式の無料アプリ **`WireGuard`** ＋ `SideStore.conf` を使います。
-> すでに別のアプリ（例：`linkshelf`）のために同じ端末へ SideStore を導入済みの場合は、この章をスキップして「3. PDF本棚 アプリのインストール」へ進めます（無料 Apple ID の同時アクティブ上限は SideStore を含め 3 アプリのため、枠の空きを確認してください）。
-
-1. **端末に `WireGuard` を入れて `SideStore.conf` を読み込む**
-   - App Store から公式の **`WireGuard`**（無料）をインストールする。
-   - Safari で以下を開き、「ファイル」アプリに `SideStore.conf` を保存する。
-     `https://raw.githubusercontent.com/SideStore/SideStore/develop/SideStore.conf`
-   - **WireGuard** アプリを開く → 右上の **`+`** → **「ファイルまたはアーカイブから作成」** → 保存した `SideStore.conf` を選び、VPN 構成の追加を許可する。
-2. **iloader で SideStore をインストールする（デベロッパモードより先！）**
+1. **iTunes で Wi-Fi 同期を有効化する**
    - iPhone / iPad を USB ケーブルで Windows PC に接続し、ロック解除して「このコンピュータを信頼」→ パスコード入力。
-   - Windows で **iloader** を起動し、Apple Account（通常の無料 Apple ID で OK）でサインインする。
-   - 接続中の端末を選び、**Install SideStore** を実行する（ペアリングファイルも自動で配置されます）。
-3. **デベロッパモードを ON にする（SideStore を入れた後に出現する）**
-   - SideStore が入ると、「設定 > プライバシーとセキュリティ」の一番下に **「デベロッパモード」** が出現します（表示されない場合は設定アプリを一度閉じて開き直すか、iloader 側のボタンから有効化）。
-   - **デベロッパモード** を ON にして端末を再起動する。
-4. **デベロッパアプリを信頼し、SideStore で EMProxy を有効化する**
-   - 「設定 > 一般 > VPN とデバイス管理」で自分の Apple Account を選び「信頼」をタップ。
-   - **SideStore** を開き、**Settings > User Customizations** で **EMProxy (WireGuard) Server** を ON にして SideStore を再起動する（項目がある場合）。
-   - Wi-Fi に接続した状態で **WireGuard** の `SideStore` トンネルを ON にする。
-   - **SideStore** を開き、同じ Apple Account でサインイン → **My Apps** で SideStore 自身を 1 回リフレッシュ（`7 days` になれば成功）。
+   - **iTunes** を開き、接続した端末の「概要」画面で **「Wi-Fi 経由でこの iPhone（iPad）と同期」** にチェックを入れて「適用」をクリックする。
+2. **AltServer から AltStore をインストールする**
+   - タスクバーの **AltServer** アイコンをクリック → **Install AltStore** → 接続中の iPhone / iPad を選択する。
+   - 無料の Apple Account（Apple ID）とパスワードを入力してインストールを実行する（2 ファクタ認証コードが出たら入力）。
+3. **デベロッパモードとデベロッパアプリを許可する**
+   - 端末の「設定 > プライバシーとセキュリティ > **デベロッパモード**」を ON にして端末を再起動する（AltStore を入れた後に出現します）。
+   - 「設定 > 一般 > VPN とデバイス管理」で自分の Apple Account を選び、**「信頼」** をタップする。
+4. **AltStore にサインインする**
+   - 端末で **AltStore** を開き、**Settings > Sign in with Apple ID** から同じ Apple Account でサインインする。
 
 ---
 
-## 3. PDF本棚 アプリのインストール（以降は PC 不要・1 タップ更新）
+## 3. PDF本棚 アプリのインストール（以降は 1 タップ更新）
 
-1. Wi-Fi 接続中かつ **WireGuard（`SideStore`）が ON** の状態で **SideStore** を開く。
-2. 下部タブの **Sources** → 右上の **`+`** をタップし、以下の URL を登録する。
+1. iPhone / iPad と Windows PC（AltServer 起動中）が **同じ Wi-Fi** に接続されている状態で **AltStore** を開く。
+2. 下部タブの **Sources** → 右上の **`+`** をタップし、以下のカスタムソース URL を追加する。
    ```text
    https://github.com/j23033it/pdfviewer/releases/download/ios-latest/source.json
    ```
-3. 追加された **PDF本棚** ソースを開き、**PDF本棚** をインストールする。
-4. **PDF本棚** を起動し、右下の **`+`** ボタンからファイル選択（Google Drive を使う場合は iPhone / iPad に Google Drive アプリをインストールし、「ファイル」アプリの「場所」で Google Drive を有効化しておく）を開いて PDF を取り込めることを確認する。
+3. 追加された **PDF本棚** ソースを開き、**PDF本棚**（**FREE**）をタップしてインストールする。
+4. **PDF本棚** を起動し、右下の **`+`** ボタンからファイル選択（Google Drive を使う場合は端末に Google Drive アプリを入れ、「ファイル」アプリの「場所」で Google Drive を有効化しておく）を開いて PDF を取り込めることを確認する。
 
 ### 新しいビルドへのアップデート方法
 - `main` に push すると数分で `ios-latest` に最新版が配信されます。
-- 端末で WireGuard（`SideStore`）を ON にして SideStore を開き、**My Apps → 更新（Update）** を 1 タップするだけで入れ替わります。
+- Windows PC で AltServer が起動している状態で AltStore を開き、**My Apps → 更新（Update）** を 1 タップするだけで最新版に入れ替わります（アプリ内の PDF やしおりは消えません）。
 
 ---
 
-## 4. 7 日ごとの再署名を自動化する（iOS オートメーション・Tailscale 併用対応）
+## 4. 7 日ごとの再署名を維持するコツ
 
-無料 Apple ID の署名は 7 日間で期限切れになります。余裕を持って **3〜4 日おき** に自動更新されるよう設定します。
+無料 Apple ID の署名は 7 日間で期限切れになります。
 
-### 4.1 リフレッシュ用ショートカットの作成
-端末の **ショートカット** アプリを開き、新規ショートカット「SideStore 自動更新」を作成する。
+- **基本は自動**：Windows PC で **AltServer** と **iTunes** が起動しており、iPhone / iPad が同じ Wi-Fi にあるとき、AltStore がバックグラウンドで自動的に残り日数を `7 days` に延長します。
+- **手動で更新したいとき**：AltStore の **My Apps → Refresh All** を 1 タップします（Wi-Fi で見つからないときは USB で一時接続すれば確実に更新できます）。
+- **無料 Apple ID の枠**：同時アクティブは AltStore を含め最大 **3 アプリ**（実質 2 本まで）です。
 
-1. **VPN を設定**：対象に **WireGuard（`SideStore`）** を選び、「接続」にする（Tailscale は自動で一時切断）。
-2. **待機**：`5 秒` 待つ（VPN 接続の安定待ち）。
-3. **Refresh All Apps**（SideStore のアクション）を追加する。
-4. **待機**：`5 秒` 待つ。
-5. **VPN を設定**：普段 Tailscale を使う場合は **Tailscale に「接続」**（使わない場合は `SideStore` を「接続解除」）。
+---
 
-> まず手動で 1 回実行し、Wi-Fi 接続中に SideStore の残り日数が `7 days` に戻ることを確認する。タイムアウトする場合は待機時間を 15〜30 秒に伸ばす。
+## 5. トラブルシューティング
 
-### 4.2 オートメーションの登録
-ショートカットアプリの **オートメーション** タブ → **`+`** から作成する。
+### サインイン時に `Your account information was entered incorrectly. (-20970)` が出る場合
+- パスワード誤りではなく、Apple 側の認証仕様変更に対して AltServer が未対応の場合に発生する既知のエラーです（2026 年 12 月末時点でも AltServer 1.8.7 で発生中：`altstoreio/AltStore#1924`）。
+- **何度もログインを連打しないでください**（Apple ID が一時ロックされる恐れがあります）。
+- AltStore 公式（`https://github.com/altstoreio/AltStore/releases` または AltServer の Check for Updates）で修正版が出ていないか確認してください。
+- 修正版が出るまでの緊急回避としては、上記「0. 配布 URL」の `PdfShelf.ipa` を PC に落とし、`iloader` や `Sideloadly` で USB 経由インストールすれば実機確認できます。
 
-- **トリガー**：`時刻`（例：毎週 **月曜・木曜の午前 3:00** など自宅 Wi-Fi に繋がっている時間帯）
-- **実行設定**：**「すぐに実行」** を ON、「実行時に通知」はお好みで OFF
-- **アクション**：「ショートカットを実行」→「SideStore 自動更新」
-
-※「設定 > 一般 > アプリのバックグラウンド更新」を ON にしておくと安定します。
+### Wi-Fi 経由で AltServer が見つからない場合
+- Windows PC で **iTunes** と **AltServer** の両方が起動しているか確認する。
+- Windows ファイアウォールで AltServer のプライベートネットワーク通信が許可されているか確認する。
+- 端末と PC が同じ Wi-Fi（ゲスト SSID ではなく通常のローカル LAN）に繋がっているか確認し、改善しない場合は USB 接続でリフレッシュする。

@@ -4,7 +4,7 @@
 
 ## 開発・運用の前提
 - 開発環境は Windows（Mac なし）。iOS アプリのビルドおよび配布は GitHub Actions（`macos-latest`）で行う。
-- Apple Developer Program には加入せず、署名なし `.ipa` と SideStore カスタムソース（`source.json`）を GitHub Releases の `ios-latest` タグで配信する。
+- Apple Developer Program には加入せず、署名なし `.ipa` と AltStore カスタムソース（`source.json`）を GitHub Releases の `ios-latest` タグで配信する。
 - 署名証明書、Apple ID、ペアリングファイル等の機密情報はリポジトリにも Releases にも絶対に置かない。
 
 ## 絶対に守る設計制約

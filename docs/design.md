@@ -13,8 +13,8 @@
   - 表示名：`PDF本棚`
   - リポジトリ：`j23033it/pdfviewer`
   - Bundle ID：`xyz.0030514.pdfviewer`
-  - SideStore カスタムソース URL：`https://github.com/j23033it/pdfviewer/releases/download/ios-latest/source.json`
-- **開発・配布環境**：Windows のみ（Mac なし）。XcodeGen（`ios/project.yml`）＋ GitHub Actions（`macos-latest`）で署名なし `.ipa` と `source.json` を自動ビルド・配信し、iPhone / iPad の SideStore ＋ WireGuard ＋ iOS オートメーションで 7 日自動更新する。
+  - AltStore カスタムソース URL：`https://github.com/j23033it/pdfviewer/releases/download/ios-latest/source.json`
+- **開発・配布環境**：Windows のみ（Mac なし）。XcodeGen（`ios/project.yml`）＋ GitHub Actions（`macos-latest`）で署名なし `.ipa` と `source.json` を自動ビルド・配信し、Windows の AltServer ＋ iPhone / iPad の AltStore Classic で導入・7 日更新する。
 
 ---
 
@@ -142,16 +142,16 @@ ios/
 
 ---
 
-## 6. ビルド・配布パイプライン（GitHub Actions + SideStore）
+## 6. ビルド・配布パイプライン（GitHub Actions + AltStore）
 
 - ワークフロー：`.github/workflows/ios-build.yml`
 - 処理フロー：
   1. `PdfShelfCore` のユニットテスト（`swift test`）
   2. `xcodegen generate` で `PdfShelf.xcodeproj` を生成
   3. `xcodebuild`（`iphoneos` / `Release` / `CODE_SIGNING_ALLOWED=NO`）で `.app` をビルドし、`Payload/PdfShelf.app` から署名なし `PdfShelf.ipa` を作成
-  4. AltStore / SideStore 互換の `source.json` を生成
+  4. AltStore 互換の `source.json` を生成
   5. `main` ブランチ実行時に GitHub Releases の `ios-latest` タグへ `PdfShelf.ipa`、`source.json`、`app-icon.png` を自動公開
-- 詳細な実機導入・7 日自動更新手順は [ios-setup-guide.md](./ios-setup-guide.md) を参照。
+- 詳細な実機導入・7 日更新手順は [ios-setup-guide.md](./ios-setup-guide.md) を参照。
 
 ビルドと並行して、`screenshots` ジョブは iPhone と iPad の撮影を別々のランナーで並列実行する。片方が失敗してももう片方は続行する。`PdfShelfUITests` は `--ui-test-demo` で起動ごとに一時領域にサンプル3冊を生成し、本棚・閲覧・目次・本文検索・しおり・設定と、`--ui-test-dark` を加えた本棚・閲覧の計8画面を撮影する。PNG は `PdfShelf-Screenshots-iPhone` と `PdfShelf-Screenshots-iPad` に分けて保存する。配信は従来どおり `build` の成功だけに依存する。
 
