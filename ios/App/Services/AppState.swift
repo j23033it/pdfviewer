@@ -53,9 +53,9 @@ final class AppState {
         auth = service
         do {
             try service.restore()
-            syncClientID = service.clientID
             connect(service)
         } catch { syncError = "ログイン情報を読み込めませんでした。" }
+        syncClientID = service.clientID
     }
 
     func reload() {
@@ -200,6 +200,7 @@ final class AppState {
     var syncAccountEmail: String?
     var syncAccountName: String?
     var isSignedIn: Bool { syncAccountEmail != nil }
+    var hasBundledClientID: Bool { auth?.hasBundledClientID ?? false }
     var syncClientID = ""
     var isAuthenticating = false
     var isSyncing = false
@@ -267,7 +268,9 @@ final class AppState {
             fail("Google Driveへのアクセスが許可されませんでした。ログイン時に権限を許可してください。")
         } catch {
             guard !error.isCancellation, !handleAuthError(error) else { return }
-            fail("ログインできませんでした。クライアントIDと通信環境をご確認ください。")
+            fail(hasBundledClientID
+                ? "Google アカウントでログインできませんでした。通信環境をご確認のうえ、もう一度お試しください。"
+                : "クライアントIDと通信環境をご確認ください。")
         }
     }
 

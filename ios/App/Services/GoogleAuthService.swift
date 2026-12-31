@@ -33,15 +33,22 @@ final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationContextP
     private var browser: ASWebAuthenticationSession?
     private var refresh: Task<String, Error>?
     private(set) var session: GoogleAuthSession?
+    private let bundledClientID: String? = {
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "GoogleOAuthClientID") as? String else { return nil }
+        let id = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return GoogleOAuthHelper.isValid(id) ? id : nil
+    }()
+    var hasBundledClientID: Bool { bundledClientID != nil }
     private(set) var clientID = ""
+    private var sessionClientID = ""
     private let network = URLSession(configuration: .ephemeral)
 
     func restore() throws {
         guard PDFStorageManager.demoRoot == nil else { return }
-        let custom: String? = try KeychainStore.read("clientID")
-        let bundled = Bundle.main.object(forInfoDictionaryKey: "GoogleOAuthClientID") as? String ?? ""
-        clientID = custom.flatMap { $0.isEmpty ? nil : $0 } ?? (bundled.contains("$(") ? "" : bundled)
+        let savedID: String = try KeychainStore.read("clientID") ?? ""
+        clientID = bundledClientID ?? savedID
         session = try KeychainStore.read("session")
+        sessionClientID = session == nil ? "" : savedID
         if let session { UserDefaults.standard.set(session.email, forKey: "shelfOwner") }
     }
 
@@ -62,15 +69,16 @@ final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationContextP
         request.httpBody = Data(fields.map {
             $0.key + "=" + ($0.value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "")
         }.joined(separator: "&").utf8)
-        return try await send(request)
+        return try await send(request, refreshing: fields["grant_type"] == "refresh_token")
     }
 
-    private func send(_ request: URLRequest) async throws -> Data {
+    private func send(_ request: URLRequest, refreshing: Bool = false) async throws -> Data {
         guard PDFStorageManager.demoRoot == nil else { throw CancellationError() }
         let (data, response) = try await network.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             struct OAuthFailure: Decodable { let error: String }
-            if (try? JSONDecoder().decode(OAuthFailure.self, from: data))?.error == "invalid_grant" {
+            if let code = (try? JSONDecoder().decode(OAuthFailure.self, from: data))?.error,
+               code == "invalid_grant" || (refreshing && ["unauthorized_client", "invalid_client"].contains(code)) {
                 throw GoogleAuthError.reauthenticationRequired
             }
             throw Failure.authentication
@@ -119,6 +127,7 @@ final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationContextP
         try KeychainStore.save(value, key: "session")
         UserDefaults.standard.set(profile.email, forKey: "shelfOwner")
         clientID = id
+        sessionClientID = id
         session = value
     }
 
@@ -126,8 +135,9 @@ final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationContextP
         guard var value = session, PDFStorageManager.demoRoot == nil else { throw Failure.authentication }
         if let refresh { return try await refresh.value }
         if value.expiresAt.timeIntervalSinceNow > 60, rejected != value.accessToken { return value.accessToken }
+        let refreshID = sessionClientID.isEmpty ? clientID : sessionClientID
         let task = Task {
-            let data = try await post("token", ["client_id": clientID, "grant_type": "refresh_token",
+            let data = try await post("token", ["client_id": refreshID, "grant_type": "refresh_token",
                                                 "refresh_token": value.refreshToken])
             try Task.checkCancellation()
             let tokens = try JSONDecoder().decode(Tokens.self, from: data)
@@ -149,5 +159,6 @@ final class GoogleAuthService: NSObject, ASWebAuthenticationPresentationContextP
         if revoke { _ = try await post("revoke", ["token": old.refreshToken]) }
         try KeychainStore.remove("session")
         session = nil
+        sessionClientID = ""
     }
 }

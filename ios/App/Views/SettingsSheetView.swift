@@ -47,8 +47,10 @@ import PdfShelfCore
             } else {
                 Text("PDF、表紙、しおり、読書位置、設定をGoogle Driveに保存します。他の端末のPDFは開くときにダウンロードします。")
                     .font(.footnote)
-                TextField("iOS用OAuthクライアントID", text: $model.syncClientID)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(state.isAuthenticating)
+                if !state.hasBundledClientID {
+                    TextField("iOS用OAuthクライアントID", text: $model.syncClientID)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(state.isAuthenticating)
+                }
                 Button("Google アカウントでログイン") { Task { await state.signInWithGoogle() } }
                     .disabled(state.isAuthenticating || !GoogleOAuthHelper.isValid(state.syncClientID.trimmingCharacters(in: .whitespacesAndNewlines)))
             }
