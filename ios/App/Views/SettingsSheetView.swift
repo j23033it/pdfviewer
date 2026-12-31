@@ -62,7 +62,14 @@ import PdfShelfCore
         NavigationStack {
             Form {
                 if PDFStorageManager.demoRoot == nil { syncSection }
-                Toggle("触覚フィードバック", isOn: $model.settings.hapticsEnabled)
+                Section {
+                    Toggle("触覚フィードバック", isOn: $model.settings.hapticsEnabled)
+                } footer: {
+                    if !HapticManager.supportsDeviceHaptics {
+                        Text("この端末は本体の触覚フィードバックに対応していません。設定は同期先のiPhoneや対応アクセサリに反映されます。")
+                            .accessibilityIdentifier("settings.hapticsUnsupportedNote")
+                    }
+                }
                 Section("新しく追加する本") {
                     Picker("開き方向", selection: $model.settings.direction) {
                         ForEach(ReadingDirection.allCases, id: \.self) { Text($0.rawValue) }

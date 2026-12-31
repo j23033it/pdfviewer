@@ -199,7 +199,10 @@ import PdfShelfCore
             HStack {
                 Text("\(rtl ? count : 1)")
                 Slider(value: value, in: 0...Double(max(1, count - 1))) { editing in
-                    if editing { preview = book.pageIndex }
+                    if editing {
+                        HapticManager.selection.prepare(enabled: state.settings.hapticsEnabled)
+                        preview = book.pageIndex
+                    }
                     dragging = editing
                     if !editing {
                         let saved = state.updateReadingPosition(book.id, pageIndex: preview)

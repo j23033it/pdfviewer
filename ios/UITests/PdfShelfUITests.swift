@@ -89,6 +89,13 @@ final class PdfShelfUITests: XCTestCase {
         tap("reader.backButton")
         tap("bookshelf.settingsButton")
         wait(app.buttons["完了"].firstMatch)
+        wait(app.switches["触覚フィードバック"].firstMatch)
+        let note = app.staticTexts["settings.hapticsUnsupportedNote"].firstMatch
+        if landscape {
+            wait(note)
+        } else {
+            XCTAssertFalse(note.exists)
+        }
         capture("06_settings_light")
         app.terminate()
         openBook(dark: true)
