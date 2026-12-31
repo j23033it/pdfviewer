@@ -14,7 +14,7 @@
 - **マルチデバイス同期**：Google アカウントでログインすると、読書位置・しおり・設定・表紙・PDF 本体を Google Drive で同期。別端末では PDF を必要なときにダウンロードでき、端末のキャッシュだけを削除できます。
 
 ## ビルドと導入
-Windows で開発し、GitHub Actions（`macos-latest`）でテストとビルドを実行します。Apple Developer Program 加入後に署名・配信用の Secrets を設定すると、`main` への push または手動実行で TestFlight に自動配信されます。設定前もビルドと画面撮影を確認できます。
+Windows で開発し、GitHub Actions でビルドと TestFlight 配信に `xcode-27` を使用します。画面撮影には一時的に `macos-latest` を使用します。Apple Developer Program 加入後に署名・配信用の Secrets を設定すると、`main` への push または手動実行で TestFlight に自動配信されます。設定前もビルドと画面撮影を確認できます。
 
 - [設計書](docs/design.md)
 - [TestFlight 導入・自動配信・Google Drive 同期手順](docs/ios-setup-guide.md)

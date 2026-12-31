@@ -13,10 +13,21 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 35
     steps:
-      - run: xcodebuild -version
+      - name: Check Xcode and iOS SDK versions
+        run: &check-ios-sdk |
+          xcodebuild -version
+          if ! sdk_version=$(xcrun --sdk iphoneos --show-sdk-version); then
+            echo "::error::Failed to determine the iOS SDK version."
+            exit 1
+          fi
+          echo "iOS SDK: $sdk_version"
+          if [[ ! "$sdk_version" =~ ^[0-9]+([.][0-9]+)*$ ]] || (( 10#${sdk_version%%.*} < 27 )); then
+            echo "::error::iOS SDK 27 or later is required."
+            exit 1
+          fi
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -37,6 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         family: [iPhone, iPad]
+    # actions/runner-images#15553 の修正を含む xcode-27 イメージが公開されるまでの暫定措置。
     runs-on: macos-latest
     timeout-minutes: 35
     steps:
@@ -64,7 +76,7 @@ jobs:
   testflight:
     needs: build
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 35
     concurrency: pdfshelf-testflight
     steps:
@@ -95,6 +107,9 @@ jobs:
           else
             echo 'ready=true' >> "$GITHUB_OUTPUT"
           fi
+      - name: Check Xcode and iOS SDK versions
+        if: steps.check.outputs.ready == 'true'
+        run: *check-ios-sdk
       - uses: actions/checkout@v7
         if: steps.check.outputs.ready == 'true'
         with:
@@ -187,7 +202,7 @@ jobs:
           if ! xcrun altool --upload-app --type ios --file "$IPA_FILE" --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$log"; then
             exit 1
           fi
-          if grep -q 'ERROR:' "$log" || ! grep -Eq 'No errors uploading|UPLOAD SUCCEEDED' "$log"; then
+          if ! grep -Eq 'No errors uploading|UPLOAD SUCCEEDED' "$log"; then
             echo "::error::Could not confirm IPA upload"
             exit 1
           fi

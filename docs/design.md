@@ -13,7 +13,7 @@
   - 表示名：`PDF本棚`
   - リポジトリ：`j23033it/pdfviewer`
   - Bundle ID：`xyz.0030514.pdfviewer`
-- **開発・配布環境**：Windows で開発し、Apple Developer Program に加入して GitHub Actions（`macos-latest`）で署名し、TestFlight で配布する。
+- **開発・配布環境**：Windows で開発し、Apple Developer Program に加入して GitHub Actions（`xcode-27`）で署名し、TestFlight で配布する。
 - **複数端末**：ローカルだけでも利用できる。同じ Google アカウントで iPhone と iPad の本棚を同期できる。
 
 ---
@@ -176,7 +176,7 @@ ios/
 
 ## 6. ビルド・配布パイプライン
 
-`.github/workflows/ios-build.yml` の各ジョブは `macos-latest` で実行し、制限時間は各 35 分とする。
+`.github/workflows/ios-build.yml` の各ジョブの制限時間は 35 分とする。`build` と `testflight` は `xcode-27` で実行し、ビルドと TestFlight 配信の前にそれぞれ iOS 27 SDK 以降を使用していることを確認する。`screenshots` は、シミュレータの起動不具合（actions/runner-images#15553）を修正した `xcode-27` イメージが公開されるまで、`macos-latest` で実行する。
 
 - `build` は PR、push、手動実行で PdfShelfCore の単体テスト、XcodeGen によるプロジェクト生成、Release（iphoneos、`CODE_SIGNING_ALLOWED=NO`）のコンパイル検証を行う。
 - `screenshots` は build と並行して iPhone と iPad で UI テストを実行する。片方が失敗してももう片方は続行する。デモ本棚・閲覧・目次・本文検索・しおり・設定とダークモードの本棚・閲覧を撮影し、PNG を `PdfShelf-Screenshots-iPhone` と `PdfShelf-Screenshots-iPad` に保存する。

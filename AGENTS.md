@@ -3,7 +3,7 @@
 このリポジトリは、自分専用の iPhone / iPad 向け日本語 PDF 本棚アプリ「PDF本棚」のソースコードを管理する。
 
 ## 開発・運用の前提
-- Windows（Mac なし）で開発する。Apple Developer Program に加入し、GitHub Actions（`macos-latest`）で署名ビルドして TestFlight で配信する。配布経路は TestFlight に限定する。
+- Windows（Mac なし）で開発する。Apple Developer Program に加入し、GitHub Actions（`xcode-27`）で署名ビルドして TestFlight で配信する。配布経路は TestFlight に限定する。
 - 署名証明書（`.p12`）・パスワード・プロビジョニングプロファイル・App Store Connect API 鍵（`.p8`）は GitHub Secrets、Google OAuth トークンは iOS Keychain で管理する。機密情報はリポジトリ・Releases・成果物・ログに残さない。
 
 ## 絶対に守る設計制約
