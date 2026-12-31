@@ -2,10 +2,12 @@ import SwiftUI
 
 @main @MainActor
 struct PdfShelfApp: App {
+    @Environment(\.scenePhase) private var phase
     @State private var state = AppState()
     var body: some Scene {
         WindowGroup {
             BookshelfView().environment(state)
+                .onChange(of: phase) { _, value in state.handleScenePhaseChange(value) }
                 #if DEBUG
                 .preferredColorScheme(PDFStorageManager.demoRoot != nil &&
                     ProcessInfo.processInfo.arguments.contains("--ui-test-dark") ? .dark : nil)

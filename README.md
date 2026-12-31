@@ -11,8 +11,10 @@
 - **しおり・文字選択**：任意ページへのしおり（ブックマーク）管理と、PDFKit 標準の文字選択・コピー
 - **PDF 非破壊**：PDF ファイル本体には一切書き込まず、しおり・閲覧位置・設定はアプリ側のローカルストアに保存
 - **触覚フィードバック**：Apple HIG に沿った Haptics（設定で ON/OFF 可）
+- **マルチデバイス同期**：Google アカウントでログインすると、読書位置・しおり・設定・表紙・PDF 本体を Google Drive で同期。別端末では PDF を必要なときにダウンロードでき、端末のキャッシュだけを削除できます。
 
 ## ビルドと導入
-- Windows 環境での開発を前提に、GitHub Actions（`macos-latest`）で署名なし `.ipa` と AltStore 用 `source.json` を自動配信します。
-- 設計詳細：[docs/design.md](docs/design.md)
-- iPhone / iPad への導入・7 日更新手順（Windows + AltStore）：[docs/ios-setup-guide.md](docs/ios-setup-guide.md)
+Windows で開発し、GitHub Actions（`macos-latest`）でテストとビルドを実行します。Apple Developer Program 加入後に署名・配信用の Secrets を設定すると、`main` への push または手動実行で TestFlight に自動配信されます。設定前もビルドと画面撮影を確認できます。
+
+- [設計書](docs/design.md)
+- [TestFlight 導入・自動配信・Google Drive 同期手順](docs/ios-setup-guide.md)

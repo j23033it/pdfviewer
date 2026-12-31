@@ -13,8 +13,8 @@
   - 表示名：`PDF本棚`
   - リポジトリ：`j23033it/pdfviewer`
   - Bundle ID：`xyz.0030514.pdfviewer`
-  - AltStore カスタムソース URL：`https://github.com/j23033it/pdfviewer/releases/download/ios-latest/source.json`
-- **開発・配布環境**：Windows のみ（Mac なし）。XcodeGen（`ios/project.yml`）＋ GitHub Actions（`macos-latest`）で署名なし `.ipa` と `source.json` を自動ビルド・配信し、Windows の AltServer ＋ iPhone / iPad の AltStore Classic で導入・7 日更新する。
+- **開発・配布環境**：Windows で開発し、Apple Developer Program に加入して GitHub Actions（`macos-latest`）で署名し、TestFlight で配布する。
+- **複数端末**：ローカルだけでも利用できる。同じ Google アカウントで iPhone と iPad の本棚を同期できる。
 
 ---
 
@@ -25,12 +25,12 @@
 - 各カードに表紙サムネイル、タイトル、現在ページ / 総ページ、進捗バー、開き方向バッジ、ファイルサイズを表示。
 - 右下のフローティング `+` ボタンから iOS 標準ファイル選択（`UIDocumentPickerViewController`）を開き、端末内・iCloud Drive・Google Drive（「ファイル」アプリ連携）などの PDF を選択可能にする。
 - 選択した PDF はクラウド参照のままにせず、アプリ内のローカル領域（`Application Support/PdfShelf/Books/<UUID>.pdf`）へコピー保存する。
-- 長押しコンテキストメニューから「開き方向を切替（左開き / 右開き）」「タイトルを変更」「本を削除（ローカルコピー＆サムネイル削除）」を実行可能にする。
+- 長押しコンテキストメニューから「開き方向を切替（左開き / 右開き）」「タイトルを変更」「本を削除（次回同期で他端末にも反映）」を実行可能にする。
 - タイトルによる本棚内フィルタリングおよび並び替え（最近読んだ順 / 追加順 / タイトル順）。
 
 - 元のファイル名とサイズを記録し、同名・同サイズの再追加は確認する。最近読んだ順では未読本の追加日時を使う。
 - ダウンロード待ちは不定進捗で中止可能とし、コピー開始後は1%または0.1秒ごとに進捗を更新する。
-- 既存の台帳を正常に読み込んだ場合だけ、一時ファイルと台帳外のPDF・表紙を起動時に削除する。読み込み失敗時は元の台帳を保持し、再読み込みに成功するまで保存しない。
+- 既存の台帳を正常に読み込んだ場合だけ、再開用の部分ダウンロードを除く一時ファイルと台帳外のPDF・表紙を起動時に削除する。読み込み失敗時は元の台帳を保持し、再読み込みに成功するまで保存しない。
 
 ### 2.2 閲覧（横めくり・開き方向・iPad 見開き・前回再開）
 - 横方向ページめくり（スワイプによるネイティブページ遷移）。
@@ -67,6 +67,20 @@
 - 一覧上部のボタンで現在ページにしおりを追加でき、登録済みならメモ編集を開く。
 - しおりデータは PDF には一切書き込まず、アプリ側の永続ストアに保存する。
 
+### 2.7 マルチデバイス同期（Google Drive）
+
+ログインは任意。認証には ASWebAuthenticationSession と PKCE（S256）を使い、トークンとクライアント ID は Keychain に保存する。端末の本棚を別アカウントに誤送信しないよう、初回同期先のメールアドレスを端末の設定に保持し、ログアウト後の再接続先を照合する。デモモードでは認証サービスを生成しない。
+
+- Drive の「PDF本棚」に library-sync.json、books、thumbnails を作成する。フォルダとファイルの識別には appProperties の pdfShelfRole を使う。対象はアプリから作成したファイルで、権限は drive.file に限定する。
+- 台帳はバージョン 2。書誌と全体設定はそれぞれ更新日時で選ぶ。開いたときは最終閲覧日時（`lastRead`）だけを更新し、両端末の新しい方を採用する。ページ位置（`pageIndex`）が変わったときだけ `readingStateUpdatedAt` を更新する。閲覧中も同期結果を反映し、スライダー操作中はページ移動を保留する。
+- しおりは ID ごとに新しい編集を選び、削除日時が編集日時と同じか新しければ削除を優先する。同一ページでは新しいしおりを残す。本の削除履歴は最終閲覧日時だけでは取り消さない。復活時は削除以前の PDF と表紙の ID を無効化する。各 ID の変更日時は個別に保持する。端末間の時計のずれは競合判定に影響する。
+- 閲覧とページ変更は 3 秒後、その他の変更は 1 秒後に同期を予約する。閲覧終了、復帰、背面移行時は直ちに同期を要求する。背面では `PdfShelfSync` の実行時間を申請し、同期終了時または OS の期限通知で解放する。完了は保証されない。
+- 台帳は取得時と保存直前の `modifiedTime` と内容を比較し、ETag があれば `If-Match` も送る。競合時は再取得して一度再試行する。条件が無視された場合の確認直後の書き込みや初回同時作成は完全には排他できない。
+- ログイン時に `drive.file` が許可されなければセッションを保存しない。`invalid_grant` では本棚と設定で再ログインを案内する。Keychain は初回ロック解除後にこの端末だけで利用可能とする。通常のログアウトはこの端末のセッションだけを削除する。「全端末の Google 連携を解除」は確認後に `/revoke` を呼び、他端末の同期も停止する。
+- 8 MiB 単位の送信では `SyncState/upload-<UUID>.json` にセッション URI を保存し、再開前に空の PUT で送信済み範囲を確認する。失効時は新規セッションを作る。受信は 256 KiB 単位で一時ファイルに書き、Range 要求に対して 206 なら追記、200 なら上書き、416 なら破棄して再取得する。429、5xx、一時的な通信障害は 1、2、4 秒待って最大 3 回再試行する。
+- 個別・一括キャッシュ削除の直前に Drive 上の存在、ゴミ箱外、サイズ一致を確認する。確認不能なら端末の PDF を保持する。404、ゴミ箱内、サイズ不一致の場合はダウンロード時も ID を無効にし、実体のある端末から再送する。本の削除時は転送を止め、保存済み ID と検索で見つけたファイル、一時ファイル、送信セッションを削除する。
+- 同期済みの本は「端末のキャッシュを削除」でこの端末の PDF だけを解放できる。「本を削除」はしおりを含めて同期先からも削除する。
+
 ---
 
 ## 3. 大容量 OCR PDF（500MB 以上）に対する非機能設計
@@ -78,6 +92,7 @@
 | **非ブロッキング取り込み** | `UIDocumentPickerViewController(..., asCopy: false)` でセキュリティスコープ URL を取得し、最大2件の専用 OperationQueue で `NSFileCoordinator` ＋チャンク（1MB 単位）ストリーミングコピーを実行。進捗を本棚上部のバナーに表示し、取り込み中も本棚操作・他の本の閲覧を止めない。一時ファイルへ書き出し完了後に原子的に配置し、iCloud バックアップ対象外（`isExcludedFromBackup = true`）に設定する。 |
 | **表紙サムネイルキャッシュ** | 取り込み完了時にバックグラウンドで 1 ページ目のみ適度な解像度（長辺 480px 程度）の JPEG に書き出して `Thumbnails/<UUID>.jpg` にキャッシュ。本棚画面ではサムネイル画像のみ読み込み、PDF 本体は開かない。 |
 | **非ブロッキング検索** | 閲覧用 `PDFView` とは独立した `PDFDocument(url:)` をバックグラウンドタスクで開き、ページ単位で `autoreleasepool` を使って `page.string` を走査する。毎ページ `Task.isCancelled` を確認し、見つかったヒットと進捗をバッチ配信することで UI を止めず低メモリを維持する。 |
+| **Drive 転送とキャッシュ** | 台帳と表紙は自動同期する。PDF は 8 MiB チャンクの Resumable Upload で送信し、他端末では閲覧時または長押し操作で取得する。URLSession でディスクにストリーミングダウンロードし、一時ファイルをバックアップ対象外に設定してから移動する。キャッシュ削除には Drive 上の実体とサイズの確認が必要。 |
 
 ---
 
@@ -100,6 +115,7 @@ Apple HIG に準拠し、設定画面から ON / OFF できる。
 
 ```text
 ios/
+├── generate-icon.py
 ├── screenshots.py                   # シミュレーターの起動・撮影・PNG 回収
 ├── UITests/
 │   └── PdfShelfUITests.swift        # 画面操作と撮影
@@ -108,11 +124,15 @@ ios/
 │   └── PdfShelfCore/                # 純粋 Swift（SwiftPM + XCTest）
 │       ├── Package.swift
 │       ├── Sources/PdfShelfCore/
+│       │   ├── GoogleOAuthHelper.swift
+│       │   ├── SyncMerger.swift
 │       │   ├── Models.swift
 │       │   ├── LibraryStore.swift
 │       │   ├── PageNavigationMath.swift
 │       │   └── SearchSnippetFormatter.swift
 │       └── Tests/PdfShelfCoreTests/
+│           ├── GoogleOAuthHelperTests.swift
+│           ├── SyncMergerTests.swift
 │           ├── LibraryStoreTests.swift
 │           ├── PageNavigationMathTests.swift
 │           └── SearchSnippetFormatterTests.swift
@@ -121,6 +141,10 @@ ios/
     ├── Services/
     │   ├── UITestDemo.swift         # Debug 専用のデモ PDF 生成
     │   ├── AppState.swift
+    │   ├── KeychainStore.swift
+    │   ├── GoogleAuthService.swift
+    │   ├── GoogleDriveClient.swift
+    │   ├── SyncCoordinator.swift
     │   ├── HapticManager.swift
     │   ├── PDFStorageManager.swift
     │   ├── PDFSearchEngine.swift
@@ -136,27 +160,27 @@ ios/
     │   ├── DocumentPickerView.swift
     │   └── SettingsSheetView.swift
     └── Resources/
-        ├── Info.plist
+        ├── Info.plist               # XcodeGen が生成
+        ├── PrivacyInfo.xcprivacy
         └── Assets.xcassets/
+            ├── Contents.json
+            ├── AccentColor.colorset/Contents.json
+            └── AppIcon.appiconset/
+                ├── Contents.json
+                └── AppIcon.png
 ```
 
 ---
 
-## 6. ビルド・配布パイプライン（GitHub Actions + AltStore）
+## 6. ビルド・配布パイプライン
 
-- ワークフロー：`.github/workflows/ios-build.yml`
-- 処理フロー：
-  1. `PdfShelfCore` のユニットテスト（`swift test`）
-  2. `xcodegen generate` で `PdfShelf.xcodeproj` を生成
-  3. `xcodebuild`（`iphoneos` / `Release` / `CODE_SIGNING_ALLOWED=NO`）で `.app` をビルドし、`Payload/PdfShelf.app` から署名なし `PdfShelf.ipa` を作成
-  4. AltStore 互換の `source.json` を生成
-  5. `main` ブランチ実行時に GitHub Releases の `ios-latest` タグへ `PdfShelf.ipa`、`source.json`、`app-icon.png` を自動公開
-- 詳細な実機導入・7 日更新手順は [ios-setup-guide.md](./ios-setup-guide.md) を参照。
+`.github/workflows/ios-build.yml` の各ジョブは `macos-latest` で実行し、制限時間は各 35 分とする。
 
-ビルドと並行して、`screenshots` ジョブは iPhone と iPad の撮影を別々のランナーで並列実行する。片方が失敗してももう片方は続行する。`PdfShelfUITests` は `--ui-test-demo` で起動ごとに一時領域にサンプル3冊を生成し、本棚・閲覧・目次・本文検索・しおり・設定と、`--ui-test-dark` を加えた本棚・閲覧の計8画面を撮影する。PNG は `PdfShelf-Screenshots-iPhone` と `PdfShelf-Screenshots-iPad` に分けて保存する。配信は従来どおり `build` の成功だけに依存する。
+- `build` は PR、push、手動実行で PdfShelfCore の単体テスト、XcodeGen によるプロジェクト生成、Release（iphoneos、`CODE_SIGNING_ALLOWED=NO`）のコンパイル検証を行う。
+- `screenshots` は build と並行して iPhone と iPad で UI テストを実行する。片方が失敗してももう片方は続行する。デモ本棚・閲覧・目次・本文検索・しおり・設定とダークモードの本棚・閲覧を撮影し、PNG を `PdfShelf-Screenshots-iPhone` と `PdfShelf-Screenshots-iPad` に保存する。
+- アプリだけが `PDFSHELF_DEVELOPMENT_TEAM`、`PDFSHELF_CODE_SIGN_STYLE`、`PDFSHELF_CODE_SIGN_IDENTITY`、`PDFSHELF_PROVISIONING_PROFILE_SPECIFIER` を署名設定に反映する。`PrivacyInfo.xcprivacy` をリソースに含め、追跡なし、収集項目なし、UserDefaults の用途 CA92.1 を宣言する。
+- `testflight` は `main` への push と手動実行で `build` 成功後に直列で実行する。必須 Secrets 7 件のうち未設定の名前を実行サマリーに表示し、不足時は配信をスキップして正常終了する。設定済みなら一時キーチェーンに Apple Distribution 証明書を取り込み、手動署名でアーカイブし、App Store Connect 用に書き出した IPA を API キーでアップロードする。終了時に署名用の一時ファイルを削除する。
 
-### 6.1 ビルド設定と成果物
+バージョンは `1.0.<実行番号>`、ビルド番号は実行番号。`ios/project.yml` から生成する Info.plist に `ITSAppUsesNonExemptEncryption: false` と任意の `GoogleOAuthClientID` を設定する。アイコン再生成には Pillow と `python ios/generate-icon.py` を使う。
 
-- SwiftPM は tools 5.9 を使用する。XcodeGen で `SWIFT_VERSION: "5.0"` と `PdfShelf` スキームを定義する。ビルドは macOS（35分）、公開は Ubuntu（10分）で実行し、配信処理は直列化する。`Info.plist` は XcodeGen が生成する。
-- バージョンは `1.0.<実行番号>`、ビルド番号は実行番号。PR では成果物を Actions に保存する。main への push と手動実行では、IPA、ソース JSON、アイコンを固定タグ `ios-latest` のリリースに公開する。手動実行では選択したブランチのビルドが配信される。
-- アイコンを再生成する場合は Pillow のある環境で `python ios/generate-icon.py` を実行する。アプリ本体や CI は生成済みの RGB PNG を使う。
+[Windows での TestFlight 導入・自動配信・同期手順](ios-setup-guide.md)

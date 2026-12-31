@@ -19,6 +19,8 @@ build/
 *.mobileprovision
 *.cer
 *.pem
-*.mobiledevicepairing
+*.p8
+*.key
+*.csr
 .env
 .env.*

@@ -1,7 +1,7 @@
 import SwiftUI
 import PdfShelfCore
 
-struct BookmarksSheetView: View {
+@MainActor struct BookmarksSheetView: View {
     @Binding var book: BookRecord
     let go: (Int) -> Void
     @Environment(AppState.self) private var state
@@ -19,8 +19,7 @@ struct BookmarksSheetView: View {
                     }
                 } else {
                     Button("現在のページ（\(book.pageIndex + 1)）に追加", systemImage: "bookmark") {
-                        book.put(BookmarkRecord(pageIndex: book.pageIndex))
-                        state.update(book)
+                        state.putBookmark(book.id, mark: BookmarkRecord(pageIndex: book.pageIndex))
                         state.feedback(.success)
                     }
                 }
@@ -38,13 +37,12 @@ struct BookmarksSheetView: View {
                         }.labelStyle(.iconOnly)
                     }.buttonStyle(.borderless)
                 }.onDelete { offsets in
-                    book.bookmarks.remove(atOffsets: offsets)
-                    state.update(book)
+                    for id in offsets.map({ book.bookmarks[$0].id }) { state.removeBookmark(book.id, bookmarkID: id) }
                 }
             }.navigationTitle("しおり").toolbar { Button("閉じる") { dismiss() } }
             .alert("しおりのメモ", isPresented: $editing) {
                 TextField("メモ", text: $draft.memo)
-                Button("保存") { book.put(draft); state.update(book) }
+                Button("保存") { state.putBookmark(book.id, mark: draft) }
                 Button("キャンセル", role: .cancel) {}
             }
         }

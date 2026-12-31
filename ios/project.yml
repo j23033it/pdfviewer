@@ -9,11 +9,24 @@ targets:
     type: application
     platform: iOS
     deploymentTarget: "17.0"
-    sources: [App]
+    sources:
+      - path: App
+        excludes: [Resources/PrivacyInfo.xcprivacy]
+      - path: App/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     dependencies:
       - package: PdfShelfCore
     settings:
       base:
+        PDFSHELF_DEVELOPMENT_TEAM: ""
+        DEVELOPMENT_TEAM: $(PDFSHELF_DEVELOPMENT_TEAM)
+        PDFSHELF_CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_STYLE: $(PDFSHELF_CODE_SIGN_STYLE)
+        PDFSHELF_CODE_SIGN_IDENTITY: ""
+        CODE_SIGN_IDENTITY: $(PDFSHELF_CODE_SIGN_IDENTITY)
+        PDFSHELF_PROVISIONING_PROFILE_SPECIFIER: ""
+        PROVISIONING_PROFILE_SPECIFIER: $(PDFSHELF_PROVISIONING_PROFILE_SPECIFIER)
+        GOOGLE_OAUTH_CLIENT_ID: ""
         PRODUCT_BUNDLE_IDENTIFIER: xyz.0030514.pdfviewer
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
@@ -25,6 +38,8 @@ targets:
     info:
       path: App/Resources/Info.plist
       properties:
+        ITSAppUsesNonExemptEncryption: false
+        GoogleOAuthClientID: $(GOOGLE_OAUTH_CLIENT_ID)
         CFBundleDisplayName: PDF本棚
         CFBundleDevelopmentRegion: ja
         CFBundleLocalizations: [ja]

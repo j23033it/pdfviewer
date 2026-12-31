@@ -1,7 +1,7 @@
 import SwiftUI
 import PdfShelfCore
 
-struct BookshelfView: View {
+@MainActor struct BookshelfView: View {
     @Environment(AppState.self) private var state
     @State private var query = ""
     @State private var picker = false
@@ -27,6 +27,26 @@ struct BookshelfView: View {
         @Bindable var model = state
         NavigationStack {
             VStack {
+                if state.needsReauthentication {
+                    Button("Google アカウントの再ログインが必要です") { settings = true }
+                } else if state.isSignedIn, let error = state.syncError {
+                    HStack {
+                        Text(error).font(.footnote).foregroundStyle(.secondary)
+                        Button("再試行") { Task { await state.syncNow() } }
+                    }.padding(.horizontal)
+                }
+                if !state.transferJobs.isEmpty {
+                    ScrollView {
+                        ForEach(state.transferJobs) { job in
+                            HStack {
+                                ProgressView(value: job.progress) {
+                                    Text((job.uploading ? "アップロード中　" : "ダウンロード中　") + job.title).lineLimit(1)
+                                } currentValueLabel: { Text(job.progress, format: .percent.precision(.fractionLength(0))) }
+                                Button("中止") { state.cancelTransfer(job.id) }
+                            }.padding(.horizontal)
+                        }
+                    }.frame(height: min(180, CGFloat(state.transferJobs.count) * 64))
+                }
                 if !state.jobs.isEmpty {
                     ScrollView {
                         ForEach(state.jobs) { job in
@@ -57,11 +77,15 @@ struct BookshelfView: View {
                     ScrollView {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 18)], spacing: 24) {
                             ForEach(books) { book in
-                                Button { reading = book } label: { BookCoverCard(book: book) }.accessibilityIdentifier("bookshelf.book.\(book.title)")
+                                Button { reading = book } label: { BookCoverCard(
+                                    book: book, isDownloaded: state.isDownloaded(book),
+                                    isUploading: state.transferJobs.contains { $0.id == book.id && $0.uploading },
+                                    coverVersion: state.coverVersion[book.id] ?? 0
+                                ) }.accessibilityIdentifier("bookshelf.book.\(book.title)")
                                     .buttonStyle(.plain).contextMenu { actions(book) }
                             }
                         }.padding().padding(.bottom, 120)
-                    }
+                    }.refreshable { await state.syncNow() }
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -91,9 +115,8 @@ struct BookshelfView: View {
             .alert("タイトルを変更", isPresented: $rename) {
                 TextField("タイトル", text: $title)
                 Button("保存") {
-                    if var book = target {
-                        book.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                        state.update(book)
+                    if let target {
+                        state.updateTitle(target.id, title: title.trimmingCharacters(in: .whitespacesAndNewlines))
                     }
                 }.disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 Button("キャンセル", role: .cancel) {}
@@ -101,7 +124,7 @@ struct BookshelfView: View {
             .alert("「\(target?.title ?? "")」を削除しますか？", isPresented: $removing) {
                 Button("削除", role: .destructive) { if let target { state.delete(target) } }
                 Button("キャンセル", role: .cancel) {}
-            } message: { Text("アプリ内のPDFとしおりを削除します。元のファイルは残ります。") }
+            } message: { Text(state.isSignedIn ? "この端末と Google Drive（同期済みの全デバイス）から PDF としおりを削除します。元のファイルは残ります。" : "アプリ内のPDFとしおりを削除します。元のファイルは残ります。") }
             .alert("同じ名前とサイズのPDFがあります", isPresented: Binding(
                 get: { state.duplicate != nil && reading == nil && !settings && !picker && state.error == nil },
                 set: { _ in }
@@ -116,12 +139,23 @@ struct BookshelfView: View {
     @ViewBuilder private func actions(_ book: BookRecord) -> some View {
         let next: ReadingDirection = book.direction == .leftToRight ? .rightToLeft : .leftToRight
         Button("\(next.rawValue)に変更") {
-            var changed = book
-            changed.direction = next
-            state.update(changed)
+            state.updateDirection(book.id, direction: next)
             state.feedback(.selection)
         }
         Button("タイトルを変更") { target = book; title = book.title; rename = true }
+        if book.remotePDFFileId != nil {
+            if state.isDownloaded(book) {
+                Button("端末のキャッシュを削除") { Task { await state.evictLocalPDF(book) } }
+            } else {
+                Button("端末にダウンロード") {
+                    Task {
+                        do { try await state.downloadBook(book); state.feedback(.success) }
+                        catch let error where error.isCancellation || state.needsReauthentication || state.error != nil {}
+                        catch { state.fail("PDFをダウンロードできませんでした。") }
+                    }
+                }.disabled(!state.isSignedIn)
+            }
+        }
         Button("本を削除", role: .destructive) { state.feedback(.medium); target = book; removing = true }
     }
 }

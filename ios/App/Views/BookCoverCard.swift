@@ -3,6 +3,9 @@ import PdfShelfCore
 
 struct BookCoverCard: View {
     let book: BookRecord
+    let isDownloaded: Bool
+    let isUploading: Bool
+    let coverVersion: Int
     @State private var cover: UIImage?
 
     var body: some View {
@@ -11,6 +14,13 @@ struct BookCoverCard: View {
                 .overlay {
                     if let cover { Image(uiImage: cover).resizable().scaledToFit() }
                     else { Image(systemName: "book.closed").font(.largeTitle) }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if !isDownloaded || isUploading {
+                        Image(systemName: isUploading ? "icloud.and.arrow.up" : "icloud.and.arrow.down")
+                            .padding(6).background(.regularMaterial, in: Circle()).padding(5)
+                            .accessibilityLabel(isUploading ? "アップロード中" : "端末に未保存")
+                    }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .overlay(alignment: .bottomTrailing) {
@@ -23,7 +33,7 @@ struct BookCoverCard: View {
                 Spacer()
                 Text(ByteCountFormatter.string(fromByteCount: book.bytes, countStyle: .file))
             }.font(.caption).foregroundStyle(.secondary).minimumScaleFactor(0.7)
-        }.task(id: book.id) {
+        }.task(id: "\(book.id)-\(coverVersion)") {
             let path = PDFStorageManager.cover(book.id).path
             cover = await Task.detached(priority: .utility) { UIImage(contentsOfFile: path) }.value
         }

@@ -9,14 +9,43 @@ enum PDFStorageManager {
         : nil
     static let root = demoRoot ?? productionRoot
     #else
+    static let demoRoot: URL? = nil
     static let root = productionRoot
     #endif
     private static let productionRoot = URL.applicationSupportDirectory.appending(path: "PdfShelf")
     static func pdf(_ id: UUID) -> URL { root.appending(path: "Books/\(id).pdf") }
     static func cover(_ id: UUID) -> URL { root.appending(path: "Thumbnails/\(id).jpg") }
 
+    static func uploadSession(_ id: UUID) -> URL { root.appending(path: "SyncState/upload-\(id).json") }
+
+    static func hasLocalPDF(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: pdf(id).path) }
+    static func hasCover(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: cover(id).path) }
+
+    static func deleteLocalPDF(_ id: UUID) throws {
+        let partial = pdf(id).appendingPathExtension("tmp")
+        if FileManager.default.fileExists(atPath: partial.path) { try FileManager.default.removeItem(at: partial) }
+        if hasLocalPDF(id) { try FileManager.default.removeItem(at: pdf(id)) }
+    }
+
+    static func localPDFTotalBytes(for books: [BookRecord]) -> Int64 {
+        books.reduce(Int64(0)) { total, book in
+            total + Int64((try? pdf(book.id).resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
+
+    static func generateCover(_ id: UUID) async throws {
+        let target = cover(id)
+        try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard let page = PDFDocument(url: pdf(id))?.page(at: 0),
+              let jpeg = page.thumbnail(of: CGSize(width: 480, height: 480), for: .cropBox)
+                .jpegData(compressionQuality: 0.82) else { throw CocoaError(.fileReadCorruptFile) }
+        try Task.checkCancellation()
+        try jpeg.write(to: target, options: .atomic)
+    }
+
     static func delete(_ id: UUID) throws {
-        for file in [pdf(id), cover(id)] where FileManager.default.fileExists(atPath: file.path) {
+        for file in [pdf(id), cover(id), uploadSession(id), pdf(id).appendingPathExtension("tmp"),
+                     cover(id).appendingPathExtension("tmp")] where FileManager.default.fileExists(atPath: file.path) {
             try FileManager.default.removeItem(at: file)
         }
     }
@@ -29,6 +58,9 @@ enum PDFStorageManager {
             for file in files {
                 guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
                 if file.pathExtension == "tmp" {
+                    let base = file.deletingPathExtension()
+                    if base.pathExtension == "pdf", let id = UUID(uuidString: base.deletingPathExtension().lastPathComponent),
+                       ids.contains(id) { continue }
                     try? manager.removeItem(at: file)
                 } else if file.pathExtension == ext,
                           let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),

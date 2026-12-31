@@ -19,6 +19,7 @@ final class LibraryStoreTests: XCTestCase {
         book.spread = .twoUp
         try store.put(book, in: &data)
         let saved = try XCTUnwrap(store.load().books.first)
+        XCTAssertEqual(saved.bookmarks, book.bookmarks)
         XCTAssertEqual(saved.pageIndex, 3)
         XCTAssertEqual(saved.direction, .rightToLeft)
         XCTAssertEqual(saved.spread, .twoUp)
@@ -26,6 +27,7 @@ final class LibraryStoreTests: XCTestCase {
         book.remove(mark.id)
         try store.put(book, in: &data)
         XCTAssertTrue(try store.load().books[0].bookmarks.isEmpty)
+        XCTAssertNotNil(try store.load().books[0].deletedBookmarks[mark.id])
         let bad = LibraryStore(url: store.url.appendingPathComponent("invalid"))
         XCTAssertThrowsError(try bad.delete(book.id, in: &data))
         XCTAssertEqual(data.books.count, 1)

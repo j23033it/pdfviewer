@@ -48,18 +48,24 @@ public final class LibraryStore {
     public func put(_ book: BookRecord, in data: inout LibraryData) throws {
         var next = data
         next.books.removeAll { $0.id == book.id }
+        next.pendingAssetDeletes[book.id] = nil
+        next.deletedBooks[book.id] = nil
         var value = book
         guard value.pageCount > 0 else { throw CocoaError(.fileReadCorruptFile) }
         value.pageIndex = min(max(0, book.pageIndex), book.pageCount - 1)
         value.bookmarks = []
-        for mark in book.bookmarks { value.put(mark) }
+        for mark in book.bookmarks { value.insertPreservingDate(mark) }
         next.books.append(value)
         try save(next)
         data = next
     }
 
-    public func delete(_ id: UUID, in data: inout LibraryData) throws {
+    public func delete(_ id: UUID, in data: inout LibraryData, at date: Date = Date()) throws {
         var next = data
+        if let book = next.books.first(where: { $0.id == id }) {
+            next.pendingAssetDeletes[id] = Set([book.remotePDFFileId, book.remoteCoverFileId].compactMap { $0 })
+        }
+        next.deletedBooks[id] = date
         next.books.removeAll { $0.id == id }
         try save(next)
         data = next

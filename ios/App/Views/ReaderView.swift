@@ -43,7 +43,10 @@ import PdfShelfCore
                         guard !dragging else { return }
                         pages = visiblePages
                         if index != book.pageIndex {
+                            guard state.data.books.first(where: { $0.id == book.id })?.pageIndex == book.pageIndex else { return }
+                            guard state.updateReadingPosition(book.id, pageIndex: index) else { return }
                             book.pageIndex = index
+                            preview = index
                             state.feedback(.selection)
                         }
                     } tapped: {
@@ -52,7 +55,13 @@ import PdfShelfCore
                 } else if let openingError {
                     ContentUnavailableView(openingError, systemImage: "doc.badge.ellipsis")
                 } else {
-                    ProgressView("PDFを読み込み中…")
+                    if let job = state.transferJobs.first(where: { $0.id == book.id && !$0.uploading }) {
+                        VStack {
+                            ProgressView(value: job.progress) { Text("PDFをダウンロード中…") }
+                                currentValueLabel: { Text(job.progress, format: .percent.precision(.fractionLength(0))) }
+                            Button("キャンセル") { state.cancelTransfer(book.id); dismiss() }
+                        }.padding(32)
+                    } else { ProgressView("PDFを読み込み中…") }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -66,15 +75,38 @@ import PdfShelfCore
         .task(id: search.stopped ? nil : search.query) {
             await search.run(PDFStorageManager.pdf(book.id), state: state)
         }
-        .onChange(of: book.pageIndex) {
-            if !dragging { preview = book.pageIndex }
-            book.lastRead = Date()
-            state.update(book)
+        .onChange(of: state.data.books.first(where: { $0.id == book.id })) { _, latest in
+            guard var latest else { dismiss(); return }
+            if dragging {
+                latest.pageIndex = book.pageIndex
+            } else if latest.pageIndex != book.pageIndex {
+                preview = latest.pageIndex
+                jump = PageJump(page: latest.pageIndex)
+            }
+            book = latest
         }
-        .onChange(of: book.direction) { saveDisplay() }
-        .onChange(of: book.spread) { saveDisplay() }
-        .onDisappear { state.update(book) }
+        .onDisappear { state.scheduleSync(seconds: 0) }
         .task {
+            guard let latest = state.data.books.first(where: { $0.id == book.id }) else {
+                openingError = "この本は削除されました"
+                return
+            }
+            if !PDFStorageManager.hasLocalPDF(book.id) {
+                guard latest.remotePDFFileId != nil else {
+                    openingError = "PDFが端末にありません。アップロード元の端末で同期してください。"
+                    return
+                }
+                guard state.isSignedIn else {
+                    openingError = "設定でGoogleにログインしてから開いてください。"
+                    return
+                }
+                do { try await state.downloadBook(latest) }
+                catch {
+                    if error.isCancellation { dismiss(); return }
+                    openingError = state.needsReauthentication ? "Google アカウントの再ログインが必要です" : "PDFをダウンロードできませんでした。"
+                    return
+                }
+            }
             let url = PDFStorageManager.pdf(book.id)
             let opened = await Task.detached(priority: .userInitiated) { PDFDocument(url: url) }.value
             guard !Task.isCancelled else { return }
@@ -83,9 +115,14 @@ import PdfShelfCore
                 state.feedback(.error)
                 return
             }
+            guard let current = state.data.books.first(where: { $0.id == book.id }) else {
+                openingError = "この本は削除されました"
+                return
+            }
+            book = current
+            preview = current.pageIndex
             document = opened
-            book.lastRead = Date()
-            state.update(book)
+            state.touchLastRead(book.id)
             let worker = Task.detached(priority: .utility) { PDFOutlineExtractor.read(url) }
             outline = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
             loadingOutline = false
@@ -101,11 +138,6 @@ import PdfShelfCore
         }.errors(state, active: panel == nil)
     }
 
-    private func saveDisplay() {
-        state.update(book)
-        state.feedback(.selection)
-    }
-
     private func go(_ index: Int, range: NSRange? = nil) {
         guard (0..<book.pageCount).contains(index) else { return }
         panel = nil
@@ -117,21 +149,25 @@ import PdfShelfCore
         HStack(spacing: 0) {
             Button("戻る", systemImage: "chevron.left") { dismiss() }.accessibilityIdentifier("reader.backButton")
             Text(book.title).font(.headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-            Button("しおり", systemImage: mark == nil ? "bookmark" : "bookmark.fill") {
-                if let mark { book.remove(mark.id); state.feedback(.light) }
-                else { book.put(BookmarkRecord(pageIndex: book.pageIndex)); state.feedback(.success) }
-                state.update(book)
-            }.accessibilityIdentifier("reader.bookmarkToggleButton")
-            Button("目次", systemImage: "list.bullet") { panel = .outline }.accessibilityIdentifier("reader.outlineButton")
-            Button("本文検索", systemImage: "magnifyingglass") { panel = .search }.accessibilityIdentifier("reader.searchButton")
-            Button("しおり一覧", systemImage: "book.closed") { panel = .marks }.accessibilityIdentifier("reader.bookmarksButton")
-            Menu("表示設定", systemImage: "textformat.size") {
-                Picker("開き方向", selection: $book.direction) {
-                    ForEach(ReadingDirection.allCases, id: \.self) { Text($0.rawValue) }
-                }
-                Toggle("iPad横向きで見開き", isOn: Binding(get: { book.spread == .twoUp },
-                    set: { book.spread = $0 ? .twoUp : .single }))
-            }.accessibilityIdentifier("reader.displayMenuButton")
+            if document != nil {
+                Button("しおり", systemImage: mark == nil ? "bookmark" : "bookmark.fill") {
+                    if let mark { state.removeBookmark(book.id, bookmarkID: mark.id); state.feedback(.light) }
+                    else { state.putBookmark(book.id, mark: BookmarkRecord(pageIndex: book.pageIndex)); state.feedback(.success) }
+                }.accessibilityIdentifier("reader.bookmarkToggleButton")
+                Button("目次", systemImage: "list.bullet") { panel = .outline }.accessibilityIdentifier("reader.outlineButton")
+                Button("本文検索", systemImage: "magnifyingglass") { panel = .search }.accessibilityIdentifier("reader.searchButton")
+                Button("しおり一覧", systemImage: "book.closed") { panel = .marks }.accessibilityIdentifier("reader.bookmarksButton")
+                Menu("表示設定", systemImage: "textformat.size") {
+                    Picker("開き方向", selection: Binding(get: { book.direction }, set: {
+                        state.updateDirection(book.id, direction: $0)
+                        state.feedback(.selection)
+                    })) {
+                        ForEach(ReadingDirection.allCases, id: \.self) { Text($0.rawValue) }
+                    }
+                    Toggle("iPad横向きで見開き", isOn: Binding(get: { book.spread == .twoUp },
+                        set: { state.updateSpread(book.id, spread: $0 ? .twoUp : .single); state.feedback(.selection) }))
+                }.accessibilityIdentifier("reader.displayMenuButton")
+            }
         }.labelStyle(.iconOnly).buttonStyle(ReaderButtonStyle()).padding(.horizontal, 4).background(.regularMaterial)
     }
 
@@ -165,7 +201,13 @@ import PdfShelfCore
                 Slider(value: value, in: 0...Double(max(1, count - 1))) { editing in
                     if editing { preview = book.pageIndex }
                     dragging = editing
-                    if !editing { go(preview) }
+                    if !editing {
+                        let saved = state.updateReadingPosition(book.id, pageIndex: preview)
+                        guard let latest = state.data.books.first(where: { $0.id == book.id }) else { dismiss(); return }
+                        book = latest
+                        if !saved { preview = latest.pageIndex }
+                        go(preview)
+                    }
                 }.environment(\.layoutDirection, rtl ? .rightToLeft : .leftToRight)
                 .id(book.direction)
                 .disabled(count < 2)
